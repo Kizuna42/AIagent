@@ -17,7 +17,7 @@ export function getSafeRedirectPath(next: string | null | undefined, fallback = 
   } catch {
     return fallback;
   }
-  if (url.origin !== PLACEHOLDER_ORIGIN || next.startsWith("//")) {
+  if (url.origin !== PLACEHOLDER_ORIGIN || next.startsWith("//") || url.pathname.startsWith("//")) {
     return fallback;
   }
   return `${url.pathname}${url.search}${url.hash}`;
