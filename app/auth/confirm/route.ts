@@ -1,35 +1,29 @@
 import { getSafeRedirectPath } from "@/lib/safe-redirect";
+import { authEnabled } from "@/lib/search-config";
 import { createClient } from "@/lib/supabase/server";
-import { type EmailOtpType } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
-import { type NextRequest } from "next/server";
+import { z } from "zod";
 
-function errorRedirect(message: string): never {
-  redirect(`/auth/error?error=${encodeURIComponent(message)}`);
-}
+const otpType = z.enum(["signup", "invite", "magiclink", "recovery", "email_change", "email"]);
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
+  if (!authEnabled) redirect("/");
   const { searchParams } = new URL(request.url);
-  const token_hash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
-  const next = getSafeRedirectPath(searchParams.get("next"));
-
-  if (token_hash && type) {
+  const code = searchParams.get("code");
+  if (code) {
     const supabase = await createClient();
-
-    const { error } = await supabase.auth.verifyOtp({
-      type,
-      token_hash,
-    });
-    if (!error) {
-      // redirect user to specified redirect URL or root of app
-      redirect(next);
-    } else {
-      // redirect the user to an error page with some instructions
-      errorRedirect(error.message);
-    }
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) redirect("/auth/error");
+    redirect(getSafeRedirectPath(searchParams.get("next"), "/protected"));
   }
 
-  // redirect the user to an error page with some instructions
-  errorRedirect("No token hash or type");
+  const token_hash = searchParams.get("token_hash");
+  const type = otpType.safeParse(searchParams.get("type"));
+  if (!token_hash || !type.success) redirect("/auth/error");
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ type: type.data, token_hash });
+  if (error) redirect("/auth/error");
+  const fallback = type.data === "recovery" ? "/auth/update-password" : "/protected";
+  redirect(getSafeRedirectPath(searchParams.get("next"), fallback));
 }

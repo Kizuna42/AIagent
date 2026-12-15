@@ -42,3 +42,7 @@ test("制御文字・バックスラッシュを含む値はフォールバッ�
   assert.equal(getSafeRedirectPath("/\t/evil.com"), "/");
   assert.equal(getSafeRedirectPath("/foo\\bar"), "/");
 });
+
+test("正規化後もルート相対パスだけを返す", () => {
+  assert.equal(getSafeRedirectPath("/folder/..//example.org"), "/");
+});

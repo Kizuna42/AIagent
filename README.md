@@ -1,183 +1,61 @@
-# 🔍 AI 検索エージェント
+# AI Agent
 
-<div align="center">
-  <img src="https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js" alt="Next.js 16">
-  <img src="https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript" alt="TypeScript 5">
-  <img src="https://img.shields.io/badge/Supabase-Auth-3ECF8E?style=for-the-badge&logo=supabase" alt="Supabase">
-  <img src="https://img.shields.io/badge/Mastra-1.x-purple?style=for-the-badge" alt="Mastra 1.x">
-</div>
+公開資料の要点を読み、原文で確かめるための検索アプリです。トップのローカルデモは、アカウントやAPIキーなしで動きます。
 
-<p align="center">
-  <strong>Brave Search × OpenAI GPT-4o-mini による、Web 検索 AI エージェント</strong>
-</p>
+![端末内の検索で公開資料の要点と番号付き出典を確認する画面](docs/demo.jpg)
 
----
+## まず試す
 
-## 📝 概要
+Node.js 24とnpmを使います。
 
-自然言語で質問すると、AI が **Brave Search API** で Web を検索し、結果を要約して
-出典リンク付きで回答します。検索の実行から要約までを 1 つのチャット体験にまとめた、
-個人開発の MVP です。
-
----
-
-## ✨ 機能一覧
-
-| 機能 | 内容 |
-| --- | --- |
-| 🔍 **AI 検索エージェント** | 自然言語の質問を理解し、`searchWeb` ツールで Brave Search を実行 → GPT-4o-mini が結果を統合・要約 |
-| 💬 **ストリーミングチャット UI** | 回答をトークン単位でストリーミング表示。検索ツールの実行をバッジで可視化 |
-| 🔐 **認証ゲート** | Supabase Auth でログイン済みユーザーのみが検索 API を利用可能 |
-| 🎨 **モダンな UI** | Tailwind CSS + shadcn/ui、ダーク / ライトモード対応のレスポンシブデザイン |
-
-> このリポジトリで「実装済み」と書かれている機能は、すべて実際に動作するものに限定しています。
-> 未実装の構想は末尾の [今後の構想](#-今後の構想) に分けて記載しています。
-
----
-
-## 🛠️ 技術スタック
-
-| レイヤー | 採用技術 |
-| --- | --- |
-| フロントエンド | Next.js 16 (App Router) / React 19 / TypeScript 5 |
-| スタイリング | Tailwind CSS / shadcn/ui / lucide-react |
-| AI | Vercel AI SDK / Mastra (`@mastra/core`) / OpenAI GPT-4o-mini |
-| 検索 | Brave Search API |
-| 認証 | Supabase Auth（`@supabase/ssr` による Cookie ベースの SSR セッション） |
-| 開発 | Turbopack / ESLint |
-
----
-
-## 🚀 セットアップ
-
-### 1. 必要環境
-
-- Node.js 22.13.0 以上（Mastra と開発ツールを含む lockfile の要件）
-- Supabase プロジェクト / OpenAI API キー / Brave Search API キー
-
-### 2. インストールと環境変数
-
-```bash
-git clone https://github.com/Kizuna42/AIagent.git
-cd AIagent
-npm install
-
-# 環境変数テンプレートをコピーして値を設定
-cp .env.example .env.local
+```sh
+npm ci
+npm run dev
 ```
 
-`.env.local` に以下を設定します（取得先は `.env.example` のコメント参照）。
+[ローカルデモ](http://localhost:3000) を開き、「Core Web Vitals の良い値の目安は？」を選びます。指標ごとの要点と番号付きの出典が表示されます。番号を押すと、その説明の根拠を新しいタブで開けます。「収録資料」から発行元ごとに原文を読むこともできます。
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=...
-NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-OPENAI_API_KEY=...
-BRAVE_SEARCH_API_KEY=...
+| | ローカルデモ `/` | AIでWeb検索 `/protected` |
+| --- | --- | --- |
+| 対象 | W3C、web.dev、Next.jsの12資料 | Brave Searchで取得したWebページ |
+| 回答 | 手書きの要点を一致度順に最大4件表示 | GPT-4o-miniが会話と検索結果をもとに生成 |
+| 通信 | 質問は端末内で処理。原文リンクを開くと外部サイトへ移動 | 認証にSupabase、回答にOpenAI、検索にBraveを使用 |
+| 利用条件 | 設定不要 | サーバー設定とログインが必要。外部サービスの料金が発生し得ます |
+
+デモの索引は [lib/research.ts](lib/research.ts) にあります。質問の全角・半角や大小文字を正規化し、登録語、タイトルや要点の部分一致、発行元名を照合します。該当資料がなければ質問例を表示します。収録内容は自動更新されません。
+
+## Web検索を有効にする場合
+
+1. `.env.example` を `.env.local` にコピーし、SupabaseのURLと公開用anonキー、OpenAIとBraveのサーバー用APIキーを設定します。サーバー用キーには `NEXT_PUBLIC_` を付けないでください。
+2. Supabase Authでメールとパスワードによる登録を有効にします。サイトのURLと、同じオリジンの `/auth/confirm?next=/protected`、`/auth/confirm?next=/auth/update-password` をリダイレクト先として設定します。[PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow) の確認リンクは、登録や再設定を始めたブラウザーで開きます。`token_hash` と `type` を使うメールテンプレートにも対応しています。
+3. 開発サーバーを再起動します。本番では設定後に再ビルドします。トップの「AIでWeb検索」からログインしてください。
+
+`POST /api/search/chat` はSupabaseで利用者を確認し、[AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot) で回答をストリーミングします。Braveへの問い合わせと検索指示文は [Mastraのエージェント](src/mastra/agents/search-agent.ts) と共有しています。出典欄のリンクは検索ツールの取得結果から作ります。要約には誤りがあり得るため、重要な情報は原文を確認してください。
+
+- 質問は500文字まで。最新9メッセージのテキストを送信します。過去の回答は各1,500文字までです。機密情報の入力は避けてください。
+- リバースプロキシを置く場合は、アプリが受け取るリクエストのオリジンとブラウザの公開オリジンを一致させてください。異なる場合は送信を拒否します。
+- リクエスト本文は64 KiBまで。外部検索は1回の質問で最大3件のクエリ、各10秒、回答処理全体で45秒までです。
+- 連続送信は利用者ごとに60秒間で6回までです。この制限はプロセス単位です。複数インスタンスを運用する場合は共有の利用量制限や各サービスの予算も設定してください。
+
+## 検証
+
+```sh
+npm run lint
+npm run type-check
+npm test
+npm run build
+npm start
 ```
 
-### 3. 開発サーバー起動
+自動テストはローカル索引、出典URL、リクエスト検証、連続送信、認証後の遷移先を検査します。外部サービスの実アカウントや課金APIは使いません。CIはmain向けのプルリクエストとmainへの反映時に各1ジョブを実行します。
 
-```bash
-npm run dev        # http://localhost:3000
-```
+## 資料
 
----
+- [W3C WCAG 2.2 Understanding](https://www.w3.org/WAI/WCAG22/Understanding/) のフォーカス、操作対象の大きさ、コントラスト、リフロー
+- [web.dev Web Vitals](https://web.dev/articles/vitals) のLCP、INP、CLS
+- [Next.js App Router](https://nextjs.org/docs/app) のコンポーネント、ページ、ルートハンドラー、認証
+- [Vane（旧Perplexica）](https://github.com/ItzCrazyKns/Vane) の検索対象の区別と出典をたどれる回答設計を参考にしました。
 
-## 🏗️ 実装の工夫
-
-検索ロジックを 1 箇所に集約し、「Mastra のツール定義」と「本番のストリーミング API」の
-両方から同じ実装を再利用する構成にしています。
-
-```text
-                       ┌──────────────────────────────┐
-   ブラウザ (useChat)  │  components/chat/*            │  ストリーミング購読・ツール結果表示
-                       └──────────────┬───────────────┘
-                                      │  POST /api/search/chat
-                       ┌──────────────▼───────────────┐
-   本番 API 層         │  app/api/search/chat/route.ts │  Supabase 認証ゲート
-                       │                               │  Vercel AI SDK streamText（自動リトライ）
-                       └──────────────┬───────────────┘
-                                      │  performSearch()
-                       ┌──────────────▼───────────────┐
-   検索ロジック層      │  src/mastra/tools/search-tool │  Brave Search API 呼び出し（Zod で型付け）
-                       └──────────────┬───────────────┘
-                                      │ 同じツール / プロンプトを共有
-                       ┌──────────────▼───────────────┐
-   エージェント定義層  │  src/mastra/agents/search-... │  同じ検索ツールを使う Mastra Agent 定義
-                       └──────────────────────────────┘
-```
-
-> 本番のリクエストは「ブラウザ → API → `performSearch`」の経路を通ります。`search-agent.ts` は
-> 同じ検索ツールとシステムプロンプトを共有する Mastra Agent の定義で、マルチエージェント化の起点として
-> 用意しています（現在の本番経路では AI SDK のストリーミングを直接利用）。
-
-### 設計上の工夫
-
-- **検索ロジックとプロンプトの単一の真実の源** — Brave Search を叩く `performSearch` と
-  システムプロンプトをそれぞれ 1 箇所に集約。本番 API と Mastra Agent が同じ実装を共有し、
-  二重実装を排除。
-- **認証によるアクセス制御** — API ルートの冒頭で Supabase セッションを検証し、
-  未ログインは `401` を返す。LLM / 検索 API の無制限利用を防止。
-- **ストリーミング + 自動リトライ** — AI SDK の `streamText` で逐次応答。一時的な API 障害には
-  `maxRetries` による自動リトライで対応。
-- **型安全なツール I/O** — 検索ツールの入出力を Zod スキーマで定義（`count` は 1〜20 に制約）。
-  AI SDK のツール定義からも同じスキーマを参照。
-
-### 技術選定の理由
-
-- **Mastra** — エージェントとツールを宣言的に定義でき、Zod による型付きツールが書きやすい。
-  検索ツールを `createTool` で定義し、本番 API と Mastra Agent の双方から再利用している。
-- **Vercel AI SDK** — `streamText` と `useChat` でストリーミング UI を最小実装でき、
-  応答性を重視するチャット体験に適する。
-- **Brave Search API** — プライバシー重視で、最新情報を含む Web 検索を扱いやすい。
-- **Supabase** — 認証とデータベースを一括で扱え、SSR（`@supabase/ssr`）に対応する。
-
----
-
-## 📁 プロジェクト構造
-
-```text
-.
-├── app/
-│   ├── api/search/chat/route.ts   # 検索チャット API（認証 + ストリーミング）
-│   ├── auth/                      # サインアップ / ログイン等の認証ページ
-│   ├── protected/                 # 認証必須ページ（検索 UI を表示）
-│   └── page.tsx                   # ランディングページ
-├── components/
-│   ├── chat/                      # チャット UI（container / input / message）
-│   └── ui/                        # shadcn/ui コンポーネント
-├── lib/supabase/                  # Supabase クライアント（client / server / middleware）
-└── src/mastra/
-    ├── agents/search-agent.ts     # Mastra 検索エージェント
-    ├── tools/search-tool.ts       # Brave Search ツール + performSearch
-    └── index.ts                   # Mastra インスタンス定義
-```
-
----
-
-## 📜 開発コマンド
-
-```bash
-npm run dev      # 開発サーバー（Turbopack）
-npm run build    # プロダクションビルド
-npm start        # プロダクションサーバー
-npm run lint     # ESLint
-npx tsc --noEmit # 型チェック
-```
-
----
-
-## 🔭 今後の構想
-
-現状は単一の検索エージェントですが、以下を拡張余地として想定しています（**未実装**）。
-
-- 会話メモリの永続化（Mastra の `Memory` を本番 API に接続し、検索履歴を保持）
-- 複数エージェント / ツールの追加と切り替え
-- Supabase の RLS を用いたユーザー単位のデータ分離
-- 検索結果のキャッシュとレート制限
-
----
-
-## 📄 ライセンス
+## ライセンス
 
 MIT License

@@ -1,59 +1,43 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Send, Loader2 } from 'lucide-react';
+import { useState, useRef } from "react";
 
 interface ChatInputProps {
   onSendMessage: (message: string) => void;
   isLoading: boolean;
-  disabled?: boolean;
+  stop: () => void;
+  failedText?: string;
 }
 
-export function ChatInput({ onSendMessage, isLoading, disabled = false }: ChatInputProps) {
-  const [input, setInput] = useState('');
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!input.trim() || isLoading || disabled) {
-      return;
-    }
-
-    onSendMessage(input.trim());
-    setInput('');
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
-  };
-
+export function ChatInput({ onSendMessage, isLoading, stop, failedText }: ChatInputProps) {
+  const [input, setInput] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 p-4 border-t border-border">
-      <Input
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="検索したい内容を入力してください..."
-        disabled={isLoading || disabled}
-        className="flex-1 min-h-[44px] resize-none"
-      />
-      <Button
-        type="submit"
-        disabled={!input.trim() || isLoading || disabled}
-        size="default"
-        className="h-[44px] px-4"
-      >
-        {isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Send className="h-4 w-4" />
-        )}
-      </Button>
+    <form className="sticky bottom-0 py-4 bg-background" onSubmit={event => {
+      event.preventDefault();
+      if (!input.trim() || isLoading) return;
+      onSendMessage(input.trim());
+      setInput("");
+      field.current?.focus();
+    }}>
+      <div className="rounded-xl bg-card border border-input p-3">
+        <textarea ref={field} className="w-full bg-transparent px-2 py-1 resize-y" rows={2}
+          aria-label="Web検索の質問" maxLength={500} placeholder="質問を入力" value={input}
+          onChange={event => setInput(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }} />
+        <div className="flex items-center justify-between gap-3">
+          {failedText && !input ? (
+            <button type="button" className="underline" onClick={() => { setInput(failedText); field.current?.focus(); }}>質問を戻す</button>
+          ) : <span className="text-muted-foreground text-sm px-2">{input.length} / 500</span>}
+          {isLoading ? <button type="button" className="submit" onClick={stop}>停止</button>
+            : <button type="submit" className="submit" disabled={!input.trim()}>検索</button>}
+        </div>
+      </div>
     </form>
   );
 }

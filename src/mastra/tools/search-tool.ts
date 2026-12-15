@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
+import { extractSources } from '../../../lib/sources';
 
 // Brave Search API の応答待ちの上限。ハングした接続でリクエストを占有し続けないようにする
 const SEARCH_TIMEOUT_MS = 10_000;
@@ -19,7 +20,7 @@ interface BraveSearchResponse {
 }
 
 export const searchInputSchema = z.object({
-  query: z.string().describe('Search query'),
+  query: z.string().trim().min(1).max(400).describe('Search query'),
   count: z.number().int().min(1).max(20).optional().describe('Number of results to return (1-20, default: 10)'),
 });
 
@@ -41,7 +42,7 @@ export const searchTool = createTool({
   },
 });
 
-export const performSearch = async (query: string, count: number = 10) => {
+export const performSearch = async (query: string, count: number = 10, signal?: AbortSignal) => {
   const apiKey = process.env.BRAVE_SEARCH_API_KEY;
 
   if (!apiKey) {
@@ -61,7 +62,9 @@ export const performSearch = async (query: string, count: number = 10) => {
       'Accept-Encoding': 'gzip',
       'X-Subscription-Token': apiKey,
     },
-    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.any([AbortSignal.timeout(SEARCH_TIMEOUT_MS), ...(signal ? [signal] : [])]),
   });
 
   if (!response.ok) {
@@ -74,10 +77,8 @@ export const performSearch = async (query: string, count: number = 10) => {
   const results = data.web?.results ?? [];
 
   return {
-    results: results.map(result => ({
-      title: result.title,
-      url: result.url,
-      description: result.description,
+    results: extractSources([{ results }]).slice(0, safeCount).map(result => ({
+      ...result,
       date: result.date || '',
     })),
     query: data.query?.original ?? query,
