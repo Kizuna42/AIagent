@@ -21,10 +21,22 @@ test("検索に渡すのはテキストだけで最後は質問に限定する",
 });
 
 test("送信元、形式、実際の受信サイズ、履歴数を検証する", async () => {
-  assert.equal((await readMessages(request({}, { origin: "https://elsewhere.example" })) as Response).status, 403);
+  assert.equal((await readMessages(request({}, { host: "app.example", origin: "https://elsewhere.example" })) as Response).status, 403);
   assert.equal((await readMessages(request({}, { "Content-Type": "text/plain" })) as Response).status, 415);
   assert.equal((await readMessages(request({ text: "あ".repeat(30000) })) as Response).status, 413);
   assert.equal((await readMessages(request({ messages: Array(12).fill(payload) })) as Response).status, 400);
+});
+
+test("送信元は受信URLではなくHostヘッダーと照合する", async () => {
+  const send = (origin: string) => readMessages(new Request("http://localhost:3000/api/search/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", host: "search.example.com", origin },
+    body: JSON.stringify({ messages: [payload] }),
+  }));
+  assert.deepEqual(await send("https://search.example.com"), [{ role: "user", content: "資料の概要" }]);
+  for (const origin of ["https://elsewhere.example", "http://localhost:3000", "null"]) {
+    assert.equal((await send(origin) as Response).status, 403);
+  }
 });
 
 test("同一利用者の連続送信を制限し、時間経過で解除する", () => {
