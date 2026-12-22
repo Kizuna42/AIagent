@@ -14,7 +14,8 @@ export function isConfigured(...values: (string | undefined)[]) {
 export async function readMessages(req: Request) {
   const fail = (status: number) => Response.json({ error: "リクエストを確認してください。" }, { status });
   const origin = req.headers.get("origin");
-  if (origin && origin !== new URL(req.url).origin) return fail(403);
+  // next start builds req.url from its own hostname, so compare with the Host header instead.
+  if (origin && URL.parse(origin)?.host !== req.headers.get("host")) return fail(403);
   if (req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return fail(415);
   if (Number(req.headers.get("content-length")) > maxBytes) return fail(413);
   const reader = req.body?.getReader();
